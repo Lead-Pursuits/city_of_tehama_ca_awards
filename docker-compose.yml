@@ -1,0 +1,16 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GITHUB_TOKEN: ${GITHUB_TOKEN}
+    shm_size: '4gb'
+    env_file:
+      - .env
+    environment:
+      - TERM=xterm-256color
+    volumes:
+      - ~/.config/gcloud:/app/.config/gcloud:ro
+    tty: true
+    stdin_open: true

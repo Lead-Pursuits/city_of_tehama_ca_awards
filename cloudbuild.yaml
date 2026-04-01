@@ -1,0 +1,94 @@
+substitutions:
+  _SERVICE_NAME: "city_of_tehama_ca_awards"
+  _REGION: "us-central1"
+  _ARTIFACT_REGISTRY_REPO: "us-central1-docker.pkg.dev/${PROJECT_ID}/city_of_tehama_ca_awards"
+  _VPC_CONNECTOR: "default"
+  _SERVICE_ACCOUNT_EMAIL: "city_of_tehama_ca_awards@leadpursuits.iam.gserviceaccount.com"
+  _GITHUB_API_KEY_NAME_VALUE: "projects/${PROJECT_ID}/secrets/github-repo-key/versions/latest"
+  _TASK_TIMEOUT: "18000"
+  _MAX_RETRIES: "0"
+  _MEMORY: "6Gi"
+  _CPU: "2"
+  
+  _INTERNAL_AGENCY_FK: "1"
+  _ENVIRONMENT: "production"
+  _LOG_LEVEL: "INFO"
+  _BACK_DAYS: "[1, 7, 21, 45]"
+  _PROXY_URL: "socks5://p.webshare.io:9999"
+  
+  _CRAWLER_USERNAME: "city_of_tehama_ca_awards-username"
+  _CRAWLER_PASSWORD: "city_of_tehama_ca_awards-password"
+
+availableSecrets:
+  secretManager:
+    - versionName: ${_GITHUB_API_KEY_NAME_VALUE}
+      env: "GITHUB_TOKEN"
+
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    id: Build
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      [
+        "build",
+        "--build-arg",
+        "GITHUB_TOKEN",
+        "-t",
+        "${_ARTIFACT_REGISTRY_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}",
+        "-f",
+        "Dockerfile",
+        ".",
+      ]
+    secretEnv: ["GITHUB_TOKEN"]
+
+  - name: "gcr.io/cloud-builders/docker"
+    id: Push
+    args: ["push", "${_ARTIFACT_REGISTRY_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}"]
+    waitFor: ["Build"]
+
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    id: Deploy
+    entrypoint: gcloud
+    args: [
+        "run",
+        "jobs",
+        "deploy",
+        "${_SERVICE_NAME}",
+        "--image",
+        "${_ARTIFACT_REGISTRY_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}",
+        "--region",
+        "${_REGION}",
+        "--vpc-connector",
+        "${_VPC_CONNECTOR}",
+        "--vpc-egress",
+        "all-traffic",
+        "--service-account",
+        "${_SERVICE_ACCOUNT_EMAIL}",
+        "--memory",
+        "${_MEMORY}",
+        "--cpu",
+        "${_CPU}",
+        "--task-timeout",
+        "${_TASK_TIMEOUT}",
+        "--max-retries",
+        "${_MAX_RETRIES}",
+        "--execution-environment",
+        "gen2",
+        "--add-volume",
+        "name=tmp,type=in-memory",
+        "--add-volume-mount",
+        "volume=tmp,mount-path=/tmp/downloads",
+        "--add-volume-mount",
+        "volume=tmp,mount-path=/app/.config/google-chrome",
+        "--set-env-vars",
+        "INTERNAL_AGENCY_FK=${_INTERNAL_AGENCY_FK},ENVIRONMENT=${_ENVIRONMENT},GOOGLE_CLOUD_PROJECT=${PROJECT_ID},LOG_LEVEL=${_LOG_LEVEL},BACK_DAYS=${_BACK_DAYS},PROXY=${_PROXY_URL}",
+        "--update-secrets",
+        "CRAWLER_USERNAME=${_CRAWLER_USERNAME}:latest,CRAWLER_PASSWORD=${_CRAWLER_PASSWORD}:latest",
+      ]
+    waitFor: ["Push"]
+
+images:
+  - "${_ARTIFACT_REGISTRY_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}"
+
+options:
+  logging: CLOUD_LOGGING_ONLY

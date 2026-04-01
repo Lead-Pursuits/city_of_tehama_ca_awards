@@ -1,6 +1,6 @@
 [project]
 name = "city_of_tehama_ca_awards"
-version = "0.1.2"
+version = "0.1.3"
 authors = [
   { name = "faizan", email = "muhammad.faizan@leadpursuits.com" }
 ]
